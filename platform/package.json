@@ -1,0 +1,9 @@
+{
+  "name": "cyberedu-platform",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "cyberEdu: nền tảng học tập An toàn thông tin",
+  "scripts": { "start": "node server.js", "test": "node --test" },
+  "engines": { "node": ">=20" }
+}

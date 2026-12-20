@@ -1,0 +1,68 @@
+name: cyberedu
+services:
+  platform:
+    build: ./platform
+    restart: unless-stopped
+    environment:
+      ADMIN_USER: ${ADMIN_USER:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      CLASS_NAME: ${CLASS_NAME:-}
+      CLASS_CODE: ${CLASS_CODE:-}
+      CLASS_COURSE: ${CLASS_COURSE:-proactive-defense}
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+      CHALLENGE_URL: ${CHALLENGE_URL:-http://localhost:3001}
+      CHALLENGE_SSO_SECRET: ${SSO_SECRET:?Chạy ./setup.sh trước để tạo file .env}
+      CONVERT_URL: ${CONVERT_URL:-}
+    ports:
+      - "${BIND:-127.0.0.1}:${PLATFORM_PORT:-3000}:3000"
+    volumes:
+      - platform-data:/data
+    mem_limit: 256m
+
+  challenge:
+    build: ./cyber-range
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://challenge:${DB_PASSWORD:?Chạy ./setup.sh trước để tạo file .env}@db:5432/challenge
+      SESSION_SECRET: ${SESSION_SECRET:?Chạy ./setup.sh trước để tạo file .env}
+      SSO_SECRET: ${SSO_SECRET:?Chạy ./setup.sh trước để tạo file .env}
+      TRAINING_URL: ${PLATFORM_URL:-http://localhost:3000}
+      TRAINING_INTERNAL_URL: http://platform:3000
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+    ports:
+      - "${BIND:-127.0.0.1}:${CHALLENGE_PORT:-3001}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 256m
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: challenge
+      POSTGRES_USER: challenge
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Chạy ./setup.sh trước để tạo file .env}
+    volumes:
+      - challenge-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U challenge -d challenge"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    mem_limit: 256m
+
+  # Tùy chọn: chuyển PowerPoint sang PDF khi giảng viên tải slide lên.
+  # Bật: đặt CONVERT_URL=http://convert:3000 trong .env rồi chạy docker compose --profile convert up -d --build
+  convert:
+    profiles: [convert]
+    build:
+      context: ./platform
+      dockerfile: convert.Dockerfile
+    restart: unless-stopped
+    command: [gotenberg, --api-timeout=240s, --libreoffice-restart-after=5, --log-level=warn]
+    mem_limit: 1g
+
+volumes:
+  platform-data:
+  challenge-db:

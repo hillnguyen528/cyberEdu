@@ -1,0 +1,14 @@
+{
+  "name": "cyberedu-cyber-range",
+  "version": "1.0.0",
+  "license": "MIT",
+  "private": true,
+  "description": "cyberEdu Cyber Range: đấu trường Red Team vs Blue Team (mô phỏng)",
+  "scripts": { "start": "node src/server.js" },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "express": "^4.21.2",
+    "pg": "^8.13.1",
+    "socket.io": "^4.8.1"
+  }
+}

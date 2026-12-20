@@ -1,0 +1,34 @@
+name: Kiểm thử
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  platform:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+        working-directory: platform
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: ./setup.sh
+      - run: docker compose up -d --build --wait
+      - name: Hai dịch vụ trả lời
+        run: |
+          curl -sf --retry 20 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:3000
+          curl -sf --retry 20 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:3001

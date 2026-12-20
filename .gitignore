@@ -1,0 +1,20 @@
+.env
+.env.*
+!.env.example
+node_modules/
+.DS_Store
+*.log
+
+# Dữ liệu khi chạy: tài khoản, bài làm, tài liệu tải lên. Không bao giờ commit.
+db.json
+db.json.tmp
+/platform/docs/
+/platform/subs/
+/platform/fo-img/
+/platform/home-img/
+/platform/import/
+/data/
+backups/
+*.tar
+*.csv
+*.xlsx

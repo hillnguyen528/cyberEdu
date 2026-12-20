@@ -1,0 +1,2 @@
+# Thư viện bên thứ ba: không tính vào thống kê ngôn ngữ, không diff
+platform/public/vendor/** linguist-vendored -diff
