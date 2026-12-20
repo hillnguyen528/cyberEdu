@@ -102,9 +102,11 @@ Xem tiếp [Hướng dẫn sử dụng](docs/HUONG-DAN-SU-DUNG.md) để mở l�
 
 ```bash
 mkdir -p backups
-docker compose cp platform:/data ./backups/platform
-docker compose exec -T db pg_dump -U challenge challenge > backups/challenge.sql
+docker compose exec -T platform tar -C /data -cf - . > backups/platform.tar
+docker compose exec -T db pg_dump -U challenge --clean --if-exists challenge > backups/challenge.sql
 ```
+
+Cấu hình nginx và Caddy, cách khôi phục, cập nhật và xử lý sự cố có trong [Hướng dẫn vận hành](docs/VAN-HANH.md).
 
 ## Thay nội dung
 
@@ -123,6 +125,9 @@ docker compose exec -T db pg_dump -U challenge challenge > backups/challenge.sql
 | Tài liệu | Dành cho |
 |---|---|
 | [Hướng dẫn sử dụng](docs/HUONG-DAN-SU-DUNG.md) | Giảng viên và học viên: mở lớp, học, thực hành, tổ chức Đấu trường |
+| [Hướng dẫn vận hành](docs/VAN-HANH.md) | Quản trị hệ thống: cài máy chủ, HTTPS, sao lưu, khôi phục, xử lý sự cố |
+| [Hướng dẫn phát triển](docs/PHAT-TRIEN.md) | Lập trình viên, người soạn nội dung: cấu trúc mã, thêm câu hỏi, lab, kịch bản |
+| [Skills cho Claude](.claude/skills/README.md) | Người dùng Claude: hỏi đáp và làm việc với cyberEdu bằng tiếng Việt |
 | [Chính sách bảo mật](SECURITY.md) | Người triển khai: cấu hình an toàn, báo lỗ hổng |
 | [Đóng góp](CONTRIBUTING.md) | Người muốn thêm câu hỏi, lab hoặc sửa mã |
 | [Lịch sử thay đổi](CHANGELOG.md) | Mọi người: có gì trong từng phiên bản |
@@ -137,6 +142,7 @@ platform/          Nền tảng học tập (Node.js, không cần cài gói)
 cyber-range/       Đấu trường Red Team và Blue Team (Express, Socket.IO, PostgreSQL)
   src/scenarios/   4 kịch bản mô phỏng
 brand/ docs/       Logo, sơ đồ kiến trúc, hướng dẫn
+.claude/skills/    Bộ skill cho Claude
 ```
 
 ## Kiểm thử

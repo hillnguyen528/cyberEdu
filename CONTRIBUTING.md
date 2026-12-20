@@ -5,9 +5,11 @@ Cảm ơn bạn quan tâm! Mọi đóng góp (báo lỗi, câu hỏi, flashcard,
 ## Quy trình
 1. Fork repo và tạo nhánh từ `main` (`feat/...`, `fix/...`).
 2. Giữ thay đổi nhỏ, tập trung vào một việc.
-3. Chạy kiểm thử: `cd platform && npm test`.
+3. Nếu sửa nội dung, chạy `node .claude/skills/cyberedu-soan-noi-dung/scripts/kiem_tra.js`. Sau đó chạy kiểm thử: `cd platform && npm test`.
 4. Commit theo [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`...).
 5. Mở Pull Request, mô tả rõ thay đổi và cách kiểm tra.
+
+Cấu trúc mã và cách thêm câu hỏi, CTF, lab, kịch bản: xem [Hướng dẫn phát triển](docs/PHAT-TRIEN.md).
 
 ## Nguyên tắc nội dung
 - Câu hỏi, flashcard, lab phải do bạn tự soạn hoặc có giấy phép cho phép dùng lại. Không nhận câu hỏi từ đề thi thật hay "dumps".

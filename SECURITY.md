@@ -14,6 +14,7 @@ Chúng tôi sẽ phản hồi trong vòng 7 ngày và công bố bản vá cùng
 ## Triển khai an toàn
 - Chạy `./setup.sh` để sinh khóa ngẫu nhiên. Không dùng lại khóa giữa các hệ thống, không commit `.env`.
 - Mở ra Internet thì đặt sau reverse proxy có HTTPS và đặt `TRUST_PROXY=1`. Nếu không có proxy, giữ `0`; đặt `1` sẽ cho người ngoài giả IP để né giới hạn đăng nhập.
+- Cấu hình reverse proxy mẫu và cách sao lưu có trong [Hướng dẫn vận hành](docs/VAN-HANH.md).
 - Dữ liệu học viên nằm trong volume Docker `platform-data` và `challenge-db`. Không đưa bản sao lưu vào Git.
 
 ## Nội dung cố ý không an toàn

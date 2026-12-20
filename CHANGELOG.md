@@ -2,6 +2,24 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), phiên bản theo [Semantic Versioning](https://semver.org/lang/vi/).
 
+## [Chưa phát hành]
+
+### Thêm mới
+- **Hướng dẫn vận hành**: cài máy chủ, HTTPS bằng Caddy hoặc nginx, sao lưu, khôi phục, đổi khóa, xử lý sự cố.
+- **Hướng dẫn phát triển**: cấu trúc mã, dữ liệu, cách thêm câu hỏi, CTF, lab, API, kịch bản Đấu trường.
+- **Hướng dẫn sử dụng** chi tiết hơn cho giảng viên và học viên.
+- **7 skill cho Claude** trong `.claude/skills/`, kèm công cụ kiểm tra nội dung `kiem_tra.js`.
+
+### Sửa lỗi
+- **Xóa tài khoản nay xóa hết dữ liệu cá nhân**: bài nộp và tệp đính kèm, bài Prompt Challenge, lượt thích, phiên làm bài. Trước đây các mục này còn sót lại.
+- Thảo luận và bình luận của tài khoản đã xóa hiện tên "Ẩn danh" và vẫn chỉ lớp cũ xem được. Trước đây lớp khác trong cùng khóa cũng thấy.
+- Đấu trường tự ẩn danh theo: bỏ họ tên, lớp và IP, giữ điểm của đội.
+
+Chỉ áp dụng cho tài khoản xóa từ phiên bản này trở đi.
+
+### Thay đổi
+- Lệnh sao lưu trong README dùng `tar` thay cho `docker compose cp`, để khi khôi phục không bị sai quyền tệp.
+
 ## [1.0.0] — 2026-12-20
 
 Bản phát hành mã nguồn mở đầu tiên.
