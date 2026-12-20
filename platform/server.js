@@ -58,7 +58,7 @@ const FW_ZONES = ['any', 'internet', 'lan', 'admin'], FW_PORTS = ['any', '22', '
 const FW_TESTS = [['internet', '443', 'ALLOW'], ['internet', '80', 'ALLOW'], ['lan', '443', 'ALLOW'], ['admin', '22', 'ALLOW'], ['internet', '22', 'DENY'], ['lan', '22', 'DENY'], ['admin', '23', 'DENY'], ['lan', '3306', 'ALLOW'], ['internet', '3306', 'DENY'], ['internet', '3389', 'DENY']];
 
 /* ---------- lưu trữ ---------- */
-let db = { qz: [], assigns: [], subs: [], users: {}, sessions: {}, attempts: [], events: [], classes: [], courses: [], videos: [], comments: [], notifs: [], docs: [], prompts: [], promptCfg: { open: true, reveal: false }, threads: [], posts: [], demo: [], demoCfg: { bee: '' } };
+let db = { qz: [], assigns: [], subs: [], users: {}, sessions: {}, attempts: [], events: [], classes: [], courses: [], videos: [], comments: [], notifs: [], docs: [], prompts: [], promptCfg: { open: true, reveal: false }, threads: [], posts: [], demo: [], demoCfg: { bee: '' }, anon: {}, gone: [] };
 try { db = Object.assign(db, JSON.parse(fs.readFileSync(DB_FILE, 'utf8'))); } catch (e) { if (e.code !== 'ENOENT') { console.error('Không đọc được ' + DB_FILE + ': ' + e.message); process.exit(1); } }
 let saveT = null;
 function flush() { clearTimeout(saveT); saveT = null; const tmp = DB_FILE + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(db)); fs.renameSync(tmp, DB_FILE); }
@@ -96,7 +96,7 @@ const hasKind = (u, kind) => courseIdsOf(u).some(id => (courseOf(id) || {}).kind
 // Khóa loại 'ctf' (vd khóa chỉ có CTF): học viên chỉ có trang thông tin khóa, danh sách lớp và các bài CTF làm độc lập (không cần Lab terminal/Tình huống).
 // Không gian học tập theo LỚP: học viên chỉ thấy bài viết/bình luận/xếp hạng của người cùng lớp (trong khóa đó) và của giảng viên.
 const myCls = (u, cid) => (u.classIds || []).filter(id => (classOf(id) || {}).courseId === cid);
-const peerOk = (u, authorId, cid) => { if (!u || u.role === 'admin' || authorId === u.id) return true; const a = db.users[authorId]; if (!a || a.role === 'admin') return true; const m = new Set(myCls(u, cid)); return (a.classIds || []).some(id => m.has(id)); };
+const peerOk = (u, authorId, cid) => { if (!u || u.role === 'admin' || authorId === u.id) return true; const a = db.users[authorId] || db.anon[authorId]; if (!a || a.role === 'admin') return true; const m = new Set(myCls(u, cid)); return (a.classIds || []).some(id => m.has(id)); };
 const inCls = (u, classId) => !classId || u.role === 'admin' || (u.classIds || []).includes(classId);
 const thVis = (u, th) => peerOk(u, th.uid, th.courseId) && inCls(u, th.classId);
 const docVisible = (u, d) => inCourse(u, d.courseId) && (u.role === 'admin' || !d.classId || (u.classIds || []).includes(d.classId));
@@ -118,6 +118,27 @@ function notify(uids, text, link) {
   const t = now();
   for (const id of new Set(uids)) if (db.users[id]) db.notifs.push({ id: uid(), uid: id, t, text: String(text).slice(0, 300), link: link || '', read: 0 });
   if (db.notifs.length > 5000) db.notifs.splice(0, db.notifs.length - 5000);
+}
+/* ---------- xóa tài khoản ---------- */
+// Xóa mọi dữ liệu cá nhân. Thảo luận và bình luận được giữ cho người khác đọc nhưng gắn sang một mã ngẫu nhiên, hiện tên "Ẩn danh".
+// db.anon chỉ nhớ lớp của mã đó, để bài viết không lộ sang lớp khác. db.gone báo cho Đấu trường biết để ẩn danh theo (chỉ lưu mã băm).
+const ANON = 'Ẩn danh';
+const goneKey = username => crypto.createHmac('sha256', CHALLENGE_SECRET).update('gone:' + username).digest('base64url');
+function forgetUser(x) {
+  dropSessions(x.id);
+  for (const m of [live, qzLive]) for (const [k, v] of m) if (v.uid === x.id) m.delete(k);
+  for (const s of db.subs) if (s.uid === x.id && s.file) try { fs.unlinkSync(subFile(s)); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  for (const k of ['subs', 'attempts', 'qz', 'events', 'notifs', 'prompts']) db[k] = db[k].filter(r => r.uid !== x.id);
+  db.demo = db.demo.filter(r => r.by !== x.username);
+  const aid = 'anon-' + uid(), at = new RegExp('(^|[^\\w.@])@' + x.username.replace(/[.]/g, '\\.') + '(?![a-z0-9_-]|\\.[a-z0-9])', 'gi'), hide = s => String(s || '').replace(at, '$1' + ANON);
+  for (const o of [...db.threads, ...db.posts, ...db.comments]) {
+    if (o.uid === x.id) { o.uid = aid; db.anon[aid] = { classIds: (x.classIds || []).slice() }; }
+    for (const k of ['likes', 'likeN']) if (o[k]) o[k] = o[k].filter(id => id !== x.id);
+    for (const k of ['title', 'body', 'text']) if (o[k]) o[k] = hide(o[k]);
+  }
+  for (const n of db.notifs) { n.text = hide(n.text); if (n.link === '#/hoc-vien/' + x.id) n.link = '#/hoc-vien'; if (n.text.startsWith(x.name + ' ')) n.text = ANON + n.text.slice(x.name.length); }
+  if (CHALLENGE_SECRET) db.gone = db.gone.concat({ h: goneKey(x.username), t: now() }).slice(-5000);
+  delete db.users[x.id];
 }
 const adminIds = () => Object.values(db.users).filter(x => x.role === 'admin' && !x.disabled).map(x => x.id);
 const sameCode = (a, b) => crypto.timingSafeEqual(Buffer.from(sha(String(a))), Buffer.from(sha(String(b))));
@@ -383,7 +404,7 @@ on('GET', '/api/challenge/roster', { auth: 'none' }, req => {
   const want = CHALLENGE_SECRET ? Buffer.from('Bearer ' + crypto.createHmac('sha256', CHALLENGE_SECRET).update('challenge-roster').digest('base64url')) : null;
   const got = Buffer.from(String(req.headers.authorization || ''));
   if (!want || got.length !== want.length || !crypto.timingSafeEqual(got, want)) fail(401, 'Không được phép.');
-  return { students: Object.values(db.users).filter(x => x.role === 'student' && !x.disabled && challengeOk(x)).map(x => ({ username: x.username, name: x.name, classes: classNames(x) })) };
+  return { students: Object.values(db.users).filter(x => x.role === 'student' && !x.disabled && challengeOk(x)).map(x => ({ username: x.username, name: x.name, classes: classNames(x) })), deleted: db.gone };
 });
 on('POST', '/api/password', async (req, u, b) => {
   const next = String(b.next || '');
@@ -731,7 +752,7 @@ on('POST', '/api/join-free', (req, u, b) => {
   notify(adminIds(), `${u.name} tự tham gia miễn phí khóa ${c.name} (lớp ${cls.name}).`, '#/hoc-vien/' + u.id); save();
   return { user: publicUser(u), course: c.id };
 });
-const commentRow = (c, u) => { const a = db.users[c.uid] || {}; return { id: c.id, parent: c.parent || '', name: c.del ? '' : a.name || 'Người dùng đã xóa', role: a.role || '', page: c.page || 0, text: c.del ? '' : c.text, t: c.t, del: !!c.del, mine: c.uid === u.id }; };
+const commentRow = (c, u) => { const a = db.users[c.uid] || {}; return { id: c.id, parent: c.parent || '', name: c.del ? '' : a.name || ANON, role: a.role || '', page: c.page || 0, text: c.del ? '' : c.text, t: c.t, del: !!c.del, mine: c.uid === u.id }; };
 on('GET', '/api/comments', (req, u, b, res, q) => { const v = videoOr404(u, q.get('vid')); return { items: db.comments.filter(c => c.vid === v.id && peerOk(u, c.uid, v.courseId)).map(c => commentRow(c, u)) }; });
 const cmtRate = new Map();
 on('POST', '/api/comment', (req, u, b) => {
@@ -763,7 +784,7 @@ const foRate = new Map();
 function foLimit(u, kind, max) { const k = kind + ':' + u.id, t = now(), r = (foRate.get(k) || []).filter(x => t - x < 10 * 60e3); if (r.length >= max) fail(429, 'Bạn đăng hơi nhanh. Thử lại sau ít phút.'); r.push(t); foRate.set(k, r); }
 const foThread = (u, id) => { const th = db.threads.find(x => x.id === String(id || '')); if (!th || !inCourse(u, th.courseId) || !thVis(u, th)) fail(404, 'Không tìm thấy chủ đề.'); return th; };
 const foCls = (id, cid) => classesOf(db.users[id] || {}).filter(k => k.courseId === cid).map(k => k.name).join(', ');
-const foName = id => (db.users[id] || {}).name || 'Người dùng đã xóa', foRole = id => (db.users[id] || {}).role || '';
+const foName = id => (db.users[id] || {}).name || ANON, foRole = id => (db.users[id] || {}).role || '';
 const foPosts = (th, u) => db.posts.filter(p => p.tid === th.id && (!u || peerOk(u, p.uid, th.courseId)));
 // người trong khóa (học viên các lớp của khóa + giảng viên) để gợi ý @nhắc tên
 const foPeople = (cid, u) => studentsInCourse(cid).filter(x => !u || peerOk(u, x.id, cid)).concat(Object.values(db.users).filter(x => x.role === 'admin')).filter(x => !x.disabled);
@@ -1018,7 +1039,7 @@ on('POST', '/api/admin/user', { auth: 'admin' }, async (req, u, b) => {
   else if (act === 'rmclass') { x.classIds = (x.classIds || []).filter(id => id !== b.classId); }
   else if (act === 'rename') { const n = cleanName(b.name); if (!n) fail(400, 'Họ tên không được để trống.'); x.name = n; }
   else if (act === 'clear') { x.progress = blankProgress(); db.attempts = db.attempts.filter(a => a.uid !== x.id); db.qz = db.qz.filter(a => a.uid !== x.id); }
-  else if (act === 'delete') { dropSessions(x.id); db.attempts = db.attempts.filter(a => a.uid !== x.id); db.qz = db.qz.filter(a => a.uid !== x.id); db.events = db.events.filter(e => e.uid !== x.id); db.notifs = db.notifs.filter(n => n.uid !== x.id); db.comments.forEach(c => { if (c.uid === x.id) { c.del = 1; c.text = ''; } }); delete db.users[x.id]; }
+  else if (act === 'delete') forgetUser(x);
   else fail(400, 'Thao tác không hợp lệ.');
   save(); return { ok: true };
 });

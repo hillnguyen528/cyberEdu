@@ -221,7 +221,7 @@ function pushMembers() { clearTimeout(memT); memT = setTimeout(async () => { try
 async function onlineIds() { const ids = new Set(); for (const [, s] of io.of('/').sockets) ids.add(s.user.id); return ids; }
 async function members() {
   const on = await onlineIds();
-  const r = await db.query("SELECT id, username, display_name, role, class_name, disabled, last_login FROM users WHERE role='player' ORDER BY display_name");
+  const r = await db.query("SELECT id, username, display_name, role, class_name, disabled, last_login FROM users WHERE role='player' AND source<>'deleted' ORDER BY display_name");
   return r.rows.map(x => ({ id: x.id, username: x.username, name: x.display_name, team: EX ? EX.state.member[x.id] || null : null, test: /^test[._-]/i.test(x.username), className: x.class_name, disabled: x.disabled, lastLogin: x.last_login, online: on.has(x.id) }));
 }
 // Danh sách người chơi để ghép đội: 'online' = đang mở trang, 'all' = mọi học viên chưa bị khóa
@@ -350,11 +350,37 @@ route('post', '/api/admin/preview', 'admin', async (req, res) => {
   res.json({ total: players.length, used: p.used.length, tests: p.used.filter(x => /^test[._-]/i.test(x.username)).length, layout: p.layout, teams: p.teams.map(t => ({ name: t.name, solo: t.solo, members: t.members.map(m => m.name + (m.test ? ' (test)' : '')) })) });
 });
 // Đồng bộ danh sách học viên từ cyberEdu (máy chủ gọi máy chủ, xác thực bằng khóa dẫn xuất từ SSO_SECRET)
-route('post', '/api/admin/sync', 'admin', async (req, res) => {
+async function fetchRoster() {
   const key = crypto.createHmac('sha256', SSO_SECRET).update('challenge-roster').digest('base64url');
   const r = await fetch(TRAINING_INTERNAL_URL + '/api/challenge/roster', { headers: { Authorization: 'Bearer ' + key }, signal: AbortSignal.timeout(15000) }).catch(e => { throw err(502, 'Không kết nối được cyberEdu: ' + e.message); });
   if (!r.ok) throw err(502, 'cyberEdu từ chối đồng bộ (HTTP ' + r.status + ').');
-  const d = await r.json(); let added = 0, updated = 0;
+  return r.json();
+}
+// Tài khoản đã bị xóa ở cyberEdu: giữ điểm của đội nhưng bỏ tên, lớp, IP. cyberEdu chỉ gửi mã băm của tên đăng nhập và thời điểm xóa.
+// Đổi tên đăng nhập ở bước cuối cùng: nếu lỗi giữa chừng thì lần sau làm lại từ đầu.
+const ANON = 'Ẩn danh';
+async function forgetDeleted(list) {
+  const gone = new Map((list || []).map(x => [x.h, Number(x.t) || 0])); if (!gone.size) return 0;
+  const r = await db.query("SELECT id, username, display_name, created_at FROM users WHERE role='player' AND source='training'"); let n = 0;
+  for (const u of r.rows) {
+    const t = gone.get(crypto.createHmac('sha256', SSO_SECRET).update('gone:' + u.username).digest('base64url')); if (!t || +u.created_at > t) continue;
+    const hide = st => { for (const tm of (st && st.teams) || []) for (const m of tm.members || []) if (m.id === u.id) m.name = ANON; return st; };
+    if (EX) { hide(EX.state); await db.query('UPDATE exercises SET state=$2 WHERE id=$1', [EX.id, EX.state]); }
+    const xs = await db.query("SELECT id, state FROM exercises WHERE status='finished' AND jsonb_exists(state->'member', $1)", [String(u.id)]);
+    for (const x of xs.rows) await db.query('UPDATE exercises SET state=$2 WHERE id=$1', [x.id, hide(x.state)]);
+    for (const [tb, col] of [['scores', 'reason'], ['events', 'message']]) await db.query(`UPDATE ${tb} SET ${col}=replace(replace(${col}, $2, $3), $4, $5) WHERE user_id=$1`, [u.id, '— ' + u.display_name, '— ' + ANON, '(' + u.display_name + ')', '(' + ANON + ')']);
+    await db.query('UPDATE audit SET detail=NULL, ip=NULL WHERE user_id=$1', [u.id]);
+    await db.query("UPDATE users SET username=$2, display_name=$3, class_name=NULL, last_login=NULL, disabled=TRUE, source='deleted' WHERE id=$1", [u.id, 'an danh ' + u.id, ANON]); // dấu cách: không trùng tên đăng nhập thật
+    kick(u.id); n++;
+  }
+  if (n) { await audit(null, 'forget', n + ' tài khoản'); pushMembers(); }
+  return n;
+}
+let forgetting = false;
+async function checkDeleted() { if (forgetting) return; forgetting = true; try { await forgetDeleted((await fetchRoster()).deleted); } catch (e) { console.error('Ẩn danh tài khoản đã xóa:', e.message); } finally { forgetting = false; } }
+setInterval(checkDeleted, 60e3).unref();
+route('post', '/api/admin/sync', 'admin', async (req, res) => {
+  const d = await fetchRoster(); await forgetDeleted(d.deleted); let added = 0, updated = 0;
   for (const s of d.students || []) {
     if (!/^[a-z0-9._-]{1,40}$/.test(s.username || '')) continue;
     const q = await db.query(`INSERT INTO users(username, display_name, role, class_name, source) VALUES($1,$2,'player',$3,'training')
@@ -411,6 +437,6 @@ app.get('*', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'in
   await db.query('ALTER TABLE events ALTER COLUMN team TYPE VARCHAR(20)');
   await loadSettings(); await loadExercise();
   if (EX && EX.status === 'running') console.log('Khôi phục phiên đang chạy:', EX.title);
-  server.listen(PORT, () => console.log('Đấu trường chạy ở cổng ' + PORT));
+  server.listen(PORT, () => { console.log('Đấu trường chạy ở cổng ' + PORT); checkDeleted(); });
 })().catch(e => { console.error(e); process.exit(1); });
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, async () => { try { await persist(); } catch (e) {} process.exit(0); });

@@ -8,11 +8,11 @@ let proc, base, dir;
 const freePort = () => new Promise((ok, bad) => { const s = net.createServer(); s.on('error', bad); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); });
 function client() {
   let cookie = '';
-  return async (p, body, expect = 200) => {
+  return Object.assign(async (p, body, expect = 200) => {
     const r = await fetch(base + '/api/' + p, { method: body ? 'POST' : 'GET', headers: Object.assign({ cookie }, body ? { 'content-type': 'application/json' } : {}), body: body && JSON.stringify(body) });
     const c = r.headers.get('set-cookie'); if (c) cookie = c.split(';')[0];
     const d = await r.json(); assert.equal(r.status, expect, p + ': ' + JSON.stringify(d).slice(0, 200)); return d;
-  };
+  }, { cookie: () => cookie });
 }
 const admin = client(), def = client(), hack = client();
 
@@ -116,4 +116,36 @@ test('CTF gắn với lab có ở cả hai khóa, tiến độ chung', async () 
   assert.equal((await both('ctf', { id: 'c6', flag: 'EDU{least_privilege}' })).ok, true);
   for (const p of ['ctf', 'ctf?course=' + H]) assert.deepEqual((await both(p)).items.filter(x => x.solved).map(x => x.id), ['c5', 'c6'], p);
   for (const id of [H, 'proactive-defense']) assert.equal((await both('board?course=' + id)).rows.find(x => x.me).ctf, 300, id);
+});
+
+test('xóa tài khoản: xóa hết dữ liệu cá nhân, thảo luận thành Ẩn danh và vẫn chỉ lớp cũ xem được', async () => {
+  const H = 'ethical-hacking', join = async (code, username, name) => { const c = client(); await c('register', { code, username, name, password: 'student-pass' }); return c; };
+  for (const code of ['XOA-LOP-1', 'XOA-LOP-2']) await admin('admin/class', { action: 'create', name: code, code, courseId: H });
+  const gone = await join('XOA-LOP-1', 'tran.thi.xoa', 'Trần Thị Xóa'), mate = await join('XOA-LOP-1', 'tran.thi.xoa2', 'Bạn Cùng Lớp'), other = await join('XOA-LOP-2', 'lop.khac', 'Lớp Khác');
+  const classId = (await admin('admin/classes')).classes.find(c => c.name === 'XOA-LOP-1').id, id = (await admin('admin/summary?course=' + H)).students.find(r => r.username === 'tran.thi.xoa').id;
+
+  await gone('ctf', { course: H, id: 'c9', flag: 'EDU{4444}' }); await gone('prompt', { level: 1, prompt: 'hai từ màu và đội' });
+  const { id: mine } = await gone('thread', { course: H, title: 'Chủ đề của người sẽ xóa', body: 'Nội dung câu hỏi cần giữ lại cho lớp.' });
+  const { id: theirs } = await mate('thread', { course: H, title: 'Chủ đề của bạn cùng lớp', body: 'Nhờ @tran.thi.xoa xem giúp, và @tran.thi.xoa2 nữa.' });
+  await gone('thread/post', { id: theirs, text: 'Trả lời của người sẽ xóa' }); await gone('thread/like', { id: theirs });
+  const { assign } = await admin('admin/assign', { action: 'create', course: H, classId, title: 'Bài tập thử', desc: 'Nộp báo cáo', max: 10, due: Date.now() + 864e5 }), aid = (assign || (await admin('assigns?course=' + H)).items[0]).id;
+  await gone('assign-submit', { id: aid, text: 'Bài làm riêng tư' });
+  const file = path.join(dir, 'subs'), up = await fetch(base + '/api/assign-file?id=' + aid + '&name=bao-cao.txt', { method: 'POST', headers: { cookie: gone.cookie(), 'content-type': 'application/octet-stream' }, body: 'riêng tư' });
+  assert.equal(up.status, 200, await up.text()); assert.equal(fs.readdirSync(file).length, 1);
+
+  await admin('admin/user', { action: 'delete', id });
+  await gone('courses', undefined, 401); assert.equal(fs.readdirSync(file).length, 0, 'tệp bài nộp phải bị xóa');
+  const t1 = (await mate('thread?id=' + mine)).thread, t2 = await mate('thread?id=' + theirs);
+  assert.deepEqual([t1.name, t1.body], ['Ẩn danh', 'Nội dung câu hỏi cần giữ lại cho lớp.']);
+  assert.deepEqual(t2.posts.map(p => [p.name, p.username, p.text]), [['Ẩn danh', '', 'Trả lời của người sẽ xóa']]);
+  assert.equal(t2.thread.body, 'Nhờ Ẩn danh xem giúp, và @tran.thi.xoa2 nữa.'); assert.equal(t2.thread.likes, 0);
+  await other('thread?id=' + mine, undefined, 404); // lớp khác không được thấy, kể cả khi tác giả đã ẩn danh
+  assert.equal((await admin('thread?id=' + mine)).thread.name, 'Ẩn danh');
+
+  const key = crypto.createHmac('sha256', SECRET).update('challenge-roster').digest('base64url'), roster = await (await fetch(base + '/api/challenge/roster', { headers: { authorization: 'Bearer ' + key } })).json();
+  assert.deepEqual(roster.deleted.map(x => x.h), [crypto.createHmac('sha256', SECRET).update('gone:tran.thi.xoa').digest('base64url')]);
+  for (let i = 0, raw; ; i++) { // máy chủ ghi db.json sau tối đa 300 ms
+    raw = fs.readFileSync(path.join(dir, 'db.json'), 'utf8'); const left = [id, 'Trần Thị Xóa', 'Bài làm riêng tư', 'bao-cao.txt', 'hai từ màu và đội'].filter(s => raw.includes(s)).concat(/tran\.thi\.xoa(?!2)/.test(raw) ? ['tên đăng nhập'] : []);
+    if (!left.length) break; assert.ok(i < 40, 'db.json còn: ' + left.join(', ')); await new Promise(r => setTimeout(r, 50));
+  }
 });
