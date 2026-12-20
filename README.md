@@ -9,7 +9,7 @@
 Khóa học · Lab mô phỏng · CTF · Đấu trường Red Team và Blue Team: tự cài, dùng ngay trên trình duyệt.</p>
 
 <p align="center">
-<img src="https://img.shields.io/badge/phi%C3%AAn%20b%E1%BA%A3n-1.0.0-0f6cbd" alt="Phiên bản 1.0.0">
+<img src="https://img.shields.io/badge/phi%C3%AAn%20b%E1%BA%A3n-1.1.0-0f6cbd" alt="Phiên bản 1.1.0">
 <a href="LICENSE"><img src="https://img.shields.io/badge/gi%E1%BA%A5y%20ph%C3%A9p-MIT-blue" alt="Giấy phép MIT"></a>
 <img src="https://img.shields.io/badge/Node.js-20%2B-339933" alt="Node.js 20 trở lên">
 <img src="https://img.shields.io/badge/ng%C3%B4n%20ng%E1%BB%AF-Ti%E1%BA%BFng%20Vi%E1%BB%87t-red" alt="Tiếng Việt">

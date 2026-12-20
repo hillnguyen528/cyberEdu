@@ -218,7 +218,7 @@ docker compose up -d --wait
 # 1. Sao lưu (mục 6)
 # 2. Đọc CHANGELOG.md của bản mới
 git fetch --tags
-git checkout v1.0.0              # phiên bản muốn dùng
+git checkout v1.1.0              # phiên bản muốn dùng
 docker compose up -d --build --wait
 docker compose logs --tail 30 platform challenge
 ```

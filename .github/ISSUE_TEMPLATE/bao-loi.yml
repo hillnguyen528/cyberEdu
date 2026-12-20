@@ -8,6 +8,6 @@ body:
   - type: textarea
     attributes: {label: Các bước tái hiện, placeholder: "1. ...\n2. ..."}
   - type: input
-    attributes: {label: Phiên bản và cách cài, placeholder: "v1.0.0, docker compose trên Ubuntu 24.04"}
+    attributes: {label: Phiên bản và cách cài, placeholder: "v1.1.0, docker compose trên Ubuntu 24.04"}
   - type: textarea
     attributes: {label: Nhật ký liên quan, description: "Không dán nội dung .env, mật khẩu hay thông tin học viên.", render: text}

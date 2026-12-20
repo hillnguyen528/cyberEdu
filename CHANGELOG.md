@@ -2,7 +2,7 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), phiên bản theo [Semantic Versioning](https://semver.org/lang/vi/).
 
-## [Chưa phát hành]
+## [1.1.0] — 2026-12-20
 
 ### Thêm mới
 - **Hướng dẫn vận hành**: cài máy chủ, HTTPS bằng Caddy hoặc nginx, sao lưu, khôi phục, đổi khóa, xử lý sự cố.
@@ -34,4 +34,5 @@ Bản phát hành mã nguồn mở đầu tiên.
 - **Cài bằng Docker Compose**: `setup.sh` tự sinh khóa ngẫu nhiên.
 - **Tài liệu**: hướng dẫn sử dụng, chính sách bảo mật, hướng dẫn đóng góp.
 
+[1.1.0]: https://github.com/hillnguyen528/cyberEdu/releases/tag/v1.1.0
 [1.0.0]: https://github.com/hillnguyen528/cyberEdu/releases/tag/v1.0.0
